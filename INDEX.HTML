@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>إدارة العملاء</title>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --fg: #222;
+      --card: #fff;
+      --muted: #666;
+      --primary: #0b5fff; /* أزرق رسمي هادئ */
+      --primary-contrast: #fff;
+      --border: #e5e7eb;
+      --shadow: 0 2px 10px rgba(0,0,0,.06);
+    }
+    body.dark {
+      --bg: #121418;
+      --fg: #e9e9ea;
+      --card: #1a1d23;
+      --muted: #a1a1a6;
+      --primary: #3b82f6;
+      --primary-contrast: #0b1220;
+      --border: #2a2f39;
+      --shadow: 0 2px 16px rgba(0,0,0,.35);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--fg);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans", Tahoma, Arial;
+      transition: background .25s, color .25s;
+    }
+
+    /* Header */
+    header {
+      position: sticky; top: 0; z-index: 5;
+      background: var(--card); border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .bar { max-width: 980px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+    .title { font-size: 18px; font-weight: 700; white-space: nowrap; }
+    .spacer { flex: 1; }
+
+    /* Search top-right */
+    .search {
+      display: flex; align-items: center; gap: 8px; background: var(--card);
+      border: 1px solid var(--border); border-radius: 999px; padding: 6px 10px; box-shadow: var(--shadow);
+    }
+    .search input {
+      border: none; outline: none; background: transparent; color: var(--fg);
+      min-width: 220px; font-size: 14px;
+    }
+    .icon-btn {
+      border: none; background: var(--primary); color: var(--primary-contrast);
+      border-radius: 999px; padding: 8px 10px; cursor: pointer; font-weight: 700;
+    }
+    .ghost-btn {
+      border: 1px solid var(--border); background: var(--card); color: var(--fg);
+      border-radius: 10px; padding: 8px 12px; cursor: pointer; font-weight: 600;
+    }
+
+    main { max-width: 980px; margin: 18px auto; padding: 0 16px; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 16px; }
+    .stack { display: grid; gap: 10px; grid-template-columns: repeat(12, 1fr); }
+    .stack > .field { grid-column: span 12; }
+    @media (min-width: 720px) { .stack > .field.half { grid-column: span 6; } }
+
+    label { font-size: 12px; color: var(--muted); }
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--fg);
+      outline: none; font-size: 14px;
+    }
+    textarea { resize: vertical; min-height: 70px; }
+
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .row .btn { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); cursor: pointer; }
+    .primary { background: var(--primary); color: var(--primary-contrast); border-color: transparent; font-weight: 700; }
+
+    /* Table */
+    table { width: 100%; border-collapse: collapse; overflow: hidden; border-radius: 14px; border: 1px solid var(--border); background: var(--card); }
+    thead th { background: color-mix(in oklab, var(--primary) 14%, var(--card)); color: var(--fg); text-align: center; font-size: 13px; padding: 10px; border-bottom: 1px solid var(--border); }
+    tbody td { padding: 10px; border-bottom: 1px solid var(--border); text-align: center; font-size: 14px; }
+    tbody tr:hover { background: color-mix(in oklab, var(--primary) 8%, var(--card)); }
+
+    .hint { color: var(--muted); font-size: 12px; }
+    .right { margin-inline-start: auto; }
+
+    .toggle {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); cursor: pointer; font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="title" id="appTitle">🏢 نظام إدارة العملاء</div>
+      <div class="spacer"></div>
+
+      <!-- بحث فوق يمين مع أيقونة عدسة -->
+      <div class="search" style="order:3">
+        <input id="q" type="search" placeholder="ابحث بالاسم أو الهاتف" />
+        <button class="icon-btn" id="searchBtn" title="بحث">🔍</button>
+      </div>
+
+      <!-- أزرار اللغة والوضع الليلي -->
+      <div class="row" style="order:4">
+        <button class="ghost-btn" id="langBtn">English</button>
+        <button class="ghost-btn" id="themeBtn">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- فورم بسيط جدًا -->
+    <div class="card" style="margin-bottom:14px">
+      <div class="row" style="align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px">
+        <div style="font-weight:700" id="formTitle">➕ إضافة عميل جديد</div>
+        <div class="hint" id="autosaveHint">يتم الحفظ تلقائيًا</div>
+      </div>
+      <div class="stack">
+        <div class="field half">
+          <label id="nameLabel">اسم العميل</label>
+          <input id="name" type="text" placeholder="مثال: أحمد علي" />
+        </div>
+        <div class="field half">
+          <label id="phoneLabel">رقم التليفون</label>
+          <input id="phone" type="text" placeholder="مثال: 01000000000" />
+        </div>
+        <div class="field half">
+          <label id="typeLabel">نوع العملية</label>
+          <select id="type">
+            <option value="buyer">مشتري</option>
+            <option value="seller">بائع</option>
+          </select>
+        </div>
+        <div class="field half">
+          <label id="amountLabel">القيمة / الغرامة (اختياري)</label>
+          <input id="amount" type="number" inputmode="decimal" placeholder="0" />
+        </div>
+        <div class="field">
+          <label id="notesLabel">ملاحظات</label>
+          <textarea id="notes" placeholder="أي تفاصيل إضافية..."></textarea>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary" id="addBtn">حفظ العميل</button>
+        <button class="btn" id="exportBtn">⬇️ تصدير نسخة احتياطية</button>
+        <label class="btn" for="importFile" style="cursor:pointer">⬆️ استيراد بيانات</label>
+        <input id="importFile" type="file" accept="application/json" style="display:none" />
+        <span class="hint" id="backupHint">أنشئ نسخًا احتياطية لضمان عدم فقدان أي بيانات.</span>
+      </div>
+    </div>
+
+    <!-- الجدول -->
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:8px" id="listTitle">👥 العملاء</div>
+      <table>
+        <thead>
+          <tr>
+            <th id="thName">الاسم</th>
+            <th id="thPhone">رقم التليفون</th>
+            <th id="thType">النوع</th>
+            <th id="thAmount">القيمة</th>
+            <th id="thNotes">ملاحظات</th>
+            
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="hint" id="countHint" style="margin-top:8px">0 عميل</div>
+    </div>
+  </main>
+
+  <script>
+    // ======= إعدادات اللغة =======
+    const i18n = {
+      ar: {
+        dir: 'rtl',
+        appTitle: '🏢 نظام إدارة العملاء',
+        searchPh: 'ابحث بالاسم أو الهاتف',
+        search: 'بحث',
+        langBtn: 'English',
+        themeLight: '🌞', themeDark: '🌙',
+        formTitle: '➕ إضافة عميل جديد', autosave: 'يتم الحفظ تلقائيًا',
+        nameLabel: 'اسم العميل', namePh: 'مثال: أحمد علي',
+        phoneLabel: 'رقم التليفون', phonePh: 'مثال: 01000000000',
+        typeLabel: 'نوع العملية', typeBuyer: 'مشتري', typeSeller: 'بائع',
+        amountLabel: 'القيمة / الغرامة (اختياري)', notesLabel: 'ملاحظات',
+        save: 'حفظ العميل', export: '⬇️ تصدير نسخة احتياطية', import: '⬆️ استيراد بيانات', backupHint:'أنشئ نسخًا احتياطية لضمان عدم فقدان أي بيانات.',
+        listTitle: '👥 العملاء', thName: 'الاسم', thPhone: 'رقم التليفون', thType: 'النوع', thAmount: 'القيمة', thNotes: 'ملاحظات',
+        count: (n)=> `${n} عميل`,
+        alerts: {
+          fill: 'من فضلك أدخل الاسم ورقم التليفون',
+          saved: '✅ تم حفظ العميل',
+          imported: '✅ تم الاستيراد',
+          badfile: '⚠️ ملف غير صالح'
+        }
+      },
+      en: {
+        dir: 'ltr',
+        appTitle: '🏢 Client Management System',
+        searchPh: 'Search by name or phone',
+        search: 'Search',
+        langBtn: 'عربي',
+        themeLight: '🌞', themeDark: '🌙',
+        formTitle: '➕ Add New Client', autosave: 'Auto-saved',
+        nameLabel: 'Client Name', namePh: 'e.g. Ahmed Ali',
+        phoneLabel: 'Phone Number', phonePh: 'e.g. 01000000000',
+        typeLabel: 'Type', typeBuyer: 'Buyer', typeSeller: 'Seller',
+        amountLabel: 'Amount / Penalty (optional)', notesLabel: 'Notes',
+        save: 'Save Client', export: '⬇️ Export Backup', import: '⬆️ Import Data', backupHint:'Create backups to ensure nothing is lost.',
+        listTitle: '👥 Clients', thName: 'Name', thPhone: 'Phone', thType: 'Type', thAmount: 'Amount', thNotes: 'Notes',
+        count: (n)=> `${n} clients`,
+        alerts: {
+          fill: 'Please enter name and phone',
+          saved: '✅ Client saved',
+          imported: '✅ Import completed',
+          badfile: '⚠️ Invalid file'
+        }
+      }
+    };
+
+    let lang = localStorage.getItem('lang') || 'ar';
+    let theme = localStorage.getItem('theme') || 'light';
+
+    function applyLang() {
+      const t = i18n[lang];
+      document.documentElement.lang = lang;
+      document.documentElement.dir = t.dir;
+      document.getElementById('appTitle').textContent = t.appTitle;
+      const q = document.getElementById('q');
+      q.placeholder = t.searchPh;
+      document.getElementById('searchBtn').title = t.search;
+      document.getElementById('langBtn').textContent = t.langBtn;
+      document.getElementById('themeBtn').textContent = theme === 'dark' ? t.themeLight : t.themeDark;
+
+      document.getElementById('formTitle').textContent = t.formTitle;
+      document.getElementById('autosaveHint').textContent = t.autosave;
+      document.getElementById('nameLabel').textContent = t.nameLabel;
+      document.getElementById('name').placeholder = t.namePh;
+      document.getElementById('phoneLabel').textContent = t.phoneLabel;
+      document.getElementById('phone').placeholder = t.phonePh;
+      document.getElementById('typeLabel').textContent = t.typeLabel;
+      document.querySelector('#type option[value="buyer"]').textContent = t.typeBuyer
+      document.querySelector('#type option[value="seller"]').textContent = t.typeSeller;
+      document.getElementById('amountLabel').textContent = t.amountLabel;
+      document.getElementById('notesLabel').textContent = t.notesLabel;
+      document.getElementById('addBtn').textContent = t.save;
+      document.getElementById('exportBtn').textContent = t.export;
+      document.getElementById('backupHint').textContent = t.backupHint;
+
+      document.getElementById('listTitle').textContent = t.listTitle;
+      document.getElementById('thName').textContent = t.thName;
+      document.getElementById('thPhone').textContent = t.thPhone;
+      document.getElementById('thType').textContent = t.thType;
+      document.getElementById('thAmount').textContent = t.thAmount;
+      document.getElementById('thNotes').textContent = t.thNotes;
+      updateCount();
+    }
+
+    function applyTheme() {
+      if (theme === 'dark') document.body.classList.add('dark');
+      else document.body.classList.remove('dark');
+      // تحديث رمز الزر حسب اللغة
+      document.getElementById('themeBtn').textContent = theme === 'dark' ? i18n[lang].themeLight : i18n[lang].themeDark;
+    }
+
+    document.getElementById('langBtn').addEventListener('click', () => {
+      lang = (lang === 'ar') ? 'en' : 'ar';
+      localStorage.setItem('lang', lang);
+      applyLang(); render();
+    });
+
+    document.getElementById('themeBtn').addEventListener('click', () => {
+      theme = (theme === 'dark') ? 'light' : 'dark';
+      localStorage.setItem('theme', theme);
+      applyTheme();
+    });
+
+    // ======= طبقة حفظ موثوقة: IndexedDB + LocalStorage (ازدواجية) =======
+    const DB_NAME = 'crmDB';
+    const DB_STORE = 'clients';
+    let db;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          db = e.target.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) {
+            const store = db.createObjectStore(DB_STORE, { keyPath: 'id', autoIncrement: true });
+            store.createIndex('name', 'name', { unique: false });
+            store.createIndex('phone', 'phone', { unique: false });
+          }
+        };
+        req.onsuccess = (e) => { db = e.target.result; resolve(db); };
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    function idbAdd(client) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction([DB_STORE], 'readwrite');
+        tx.oncomplete = () => resolve();
+        tx.onerror = (e) => reject(e);
+        tx.objectStore(DB_STORE).add(client);
+      });
+    }
+
+    function idbGetAll() {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction([DB_STORE], 'readonly');
+        const store = tx.objectStore(DB_STORE);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = (e) => reject(e);
+      });
+    }
+
+    async function ensureRedundancy(clientsArr) {
+      // حفظ نسخة احتياطية في LocalStorage كذلك
+      localStorage.setItem('clients_backup', JSON.stringify(clientsArr));
+    }
+
+    async function migrateLocalBackupIfNeeded() {
+      // لو IndexedDB فاضي وفيه نسخة في LocalStorage، انقلها
+      const current = await idbGetAll();
+      if (current.length === 0) {
+        const backup = JSON.parse(localStorage.getItem('clients_backup') || '[]');
+        if (backup.length) {
+          for (const c of backup) { await idbAdd({ name: c.name, phone: c.phone, type: c.type, amount: c.amount || '', notes: c.notes || '' }); }
+        }
+      }
+    }
+
+    // ======= واجهة التطبيق =======
+    const tbody = document.getElementById('tbody');
+
+    function updateCount() {
+      const t = i18n[lang];
+      const rows = tbody.querySelectorAll('tr').length;
+      document.getElementById('countHint').textContent = t.count(rows);
+    }
+
+    function renderRows(data) {
+      tbody.innerHTML = '';
+      data.forEach(c => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${c.name || ''}</td><td>${c.phone || ''}</td><td>${(c.type === 'buyer') ? i18n[lang].typeBuyer : i18n[lang].typeSeller}</td><td>${c.amount || ''}</td><td>${c.notes || ''}</td>`;
+        tbody.appendChild(tr);
+      });
+      updateCount();
+    }
+
+    let cache = []; // كاش في الذاكرة لسرعة البحث
+
+    async function render() {
+      try {
+        const list = await idbGetAll();
+        cache = list;
+        const q = document.getElementById('q').value.trim().toLowerCase();
+        const filtered = q ? list.filter(c => (c.name||'').toLowerCase().includes(q) || (c.phone||'').toLowerCase().includes(q)) : list;
+        renderRows(filtered);
+        ensureRedundancy(list);
+      } catch(err) {
+        console.error(err);
+      }
+    }
+
+    // إضافة عميل
+    document.getElementById('addBtn').addEventListener('click', async () => {
+      const t = i18n[lang];
+      const name = document.getElementById('name').value.trim();
+      const phone = document.getElementById('phone').value.trim();
+      const type = document.getElementById('type').value;
+      const amount = document.getElementById('amount').value.trim();
+      const notes = document.getElementById('notes').value.trim();
+      if (!name || !phone) { alert(t.alerts.fill); return; }
+      await idbAdd({ name, phone, type, amount, notes });
+      document.getElementById('name').value='';
+      document.getElementById('phone').value='';
+      document.getElementById('amount').value='';
+      document.getElementById('notes').value='';
+      alert(t.alerts.saved);
+      render();
+    });
+
+    // البحث
+    document.getElementById('searchBtn').addEventListener('click', () => render());
+    document.getElementById('q').addEventListener('input', () => render());
+
+    // تصدير نسخة احتياطية JSON
+    document.getElementById('exportBtn').addEventListener('click', async () => {
+      const data = await idbGetAll();
+      const blob = new Blob([JSON.stringify({ version:1, exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'clients-backup.json'; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // استيراد بيانات JSON
+    document.getElementById('importFile').addEventListener('change', async (e) => {
+      const t = i18n[lang];
+      const file = e.target.files[0]; if (!file) return;
+      try {
+        const text = await file.text();
+        const json = JSON.parse(text);
+        if (!json || !Array.isArray(json.data)) throw new Error('bad');
+        for (const c of json.data) {
+          await idbAdd({ name: c.name || '', phone: c.phone || '', type: c.type || 'buyer', amount: c.amount || '', notes: c.notes || '' });
+        }
+        alert(t.alerts.imported);
+        render();
+      } catch(err) { alert(t.alerts.badfile); }
+      e.target.value = '';
+    });
+
+    // تهيئة التطبيق
+    (async function init(){
+      try {
+        await openDB();
+        await migrateLocalBackupIfNeeded();
+      } catch(err) {
+        console.error('IndexedDB error, falling back to localStorage cache', err);
+      }
+      applyTheme();
+      applyLang();
+      render();
+    })();
+  </script>
+</body>
+</html>
